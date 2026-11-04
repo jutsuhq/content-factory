@@ -10,7 +10,7 @@ def test_pause_marks_split_the_line_and_carry_their_length():
 
 
 def test_pause_mark_comma_decimal_and_cap():
-    assert chunks("One [PAUSE 0,8] two [pause 9]") == [("One", 0.8), ("two", 3.0)]
+    assert chunks("One [PAUSE 0,8] two [pause 9]") == [("One", 0.8), ("two", 6.0)]
 
 
 def test_marks_in_a_row_add_up_and_a_leading_mark_is_dropped():

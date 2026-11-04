@@ -14,7 +14,7 @@ import re
 
 PAUSE = re.compile(r"\[pause(?:\s+(\d+(?:[.,]\d+)?)\s*s?)?\]", re.I)
 DEFAULT_PAUSE = 0.5
-MAX_PAUSE = 3.0
+MAX_PAUSE = 6.0  # long enough for a countdown or a beat to answer in; longer reads as a dead video
 
 _INVISIBLE = re.compile("[\u200b-\u200f\u2060\ufeff]")
 _REPEATS = re.compile(r"([!?.,…-])\1{3,}")  # "!!!!!!" makes some engines hum or stall
