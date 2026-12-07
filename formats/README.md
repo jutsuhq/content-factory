@@ -21,7 +21,7 @@ what-if/
 Copy `what-if/` and rename it; the folder name is the format id.
 
 - `format.yaml`: `title`, `description`, `template` (the composition id), `duration_seconds`, `caption`, `fields`,
-  `blank`, `text_limits` and `render_modes`, each mode with `title`, `hint`, `icon`, `stages`, `style` (`presets` or
+  `blank`, `text_limits`, `cuts` and `render_modes`, each mode with `title`, `hint`, `icon`, `stages`, `style` (`presets` or
   `looks`) and its own `fields`. The bundled one comments each key. The app's script editor and the engine's checks
   are built from these declarations.
 - `guide.md`: the rules and fields an agent writes by. `{languages}`, `{language_name}`, `{words_per_second}` and
@@ -36,6 +36,11 @@ Copy `what-if/` and rename it; the folder name is the format id.
 
 Prompts may differ per render mode: `prompts/<mode>/first_frame.txt` wins over `prompts/first_frame.txt`. A style
 preset may carry `props`, which go to the template as they are (the bundled one uses `text: sticker`).
+
+Scene changes follow the music's beat grid (`engine/src/factory/music/beats.py`). `cuts: beat`, the default, moves
+each cut onto the nearest beat within 0.3 s; `cuts: bar` makes every scene whole bars long; `cuts: free` keeps the
+voice's timing. A cut never lands inside a spoken line. The template gets the grid as `timeline.rhythm`
+(`bpm`, `beats`, `downbeats`, in seconds), for animation on the beat.
 
 ## A format from Claude
 

@@ -37,6 +37,6 @@ def load(voice: dict):
     synth = Synth(Model(model_name=voice["model"]))
 
     def say(text: str, out: Path) -> None:
-        synth.synth(mark(text), str(out), speaker_id=int(voice["speaker"]))
+        synth.synth(mark(text), str(out), speaker_id=int(voice["speaker"]), speech_rate=voice.get("speed"))
 
     return say

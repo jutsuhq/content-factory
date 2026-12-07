@@ -28,7 +28,10 @@ export type Beat = {
 };
 // timeline.json: the style preset's props, the script's own fields plus timing; mode is the render mode, style the
 // preset or look, text the look of the counter and subtitles ("sticker": bold outlined, else plain with a shadow)
-export type Timeline = { fps: number; duration: number; hook: string; mode?: string; style?: string; text?: string; beats: Beat[] };
+export type Timeline = {
+  fps: number; duration: number; hook: string; mode?: string; style?: string; text?: string; beats: Beat[];
+  rhythm?: { bpm: number; beats: number[]; downbeats: number[] };  // the music's beat grid, seconds
+};
 
 const frameName = (n: number) => `${String(n).padStart(8, "0")}.jpg`;
 

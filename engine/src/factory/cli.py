@@ -85,8 +85,8 @@ def main() -> None:
     p = sub.add_parser("setup", help="show what is installed; with names (or 'all') install them")
     p.add_argument("components", nargs="*", help="component ids, or all")
     p = sub.add_parser("music", help="background music library")
-    p.add_argument("action", choices=["fetch", "list"])
-    p.add_argument("slugs", nargs="*", help="OpenGameArt page slugs (CC0 only)")
+    p.add_argument("action", choices=["fetch", "list", "beats"])
+    p.add_argument("slugs", nargs="*", help="fetch: OpenGameArt page slugs (CC0 only); beats: track ids or files")
     p.add_argument("--moods", default="", help="comma-separated moods for the fetched tracks")
     p.add_argument("--starter", action="store_true", help="import the starter set from music/starter.yaml")
     p = sub.add_parser("serve", help="the engine: local HTTP API for the app, the MCP server and this command")
@@ -202,8 +202,17 @@ def _format(args) -> str:
 def _music(args) -> None:
     import yaml
 
-    from factory.music import fetch, library
+    from factory.music import beats, fetch, library
 
+    if args.action == "beats":
+        known = {t["id"]: library.DIR / t["file"] for t in library.tracks()}
+        for name in args.slugs or known:
+            g = beats.analyse(known.get(name) or Path(name))
+            print(
+                f"{name}: {g['bpm']} BPM, {len(g['beats'])} beats, {len(g['downbeats'])} bars, "
+                f"confidence {g['confidence']}"
+            )
+        return
     if args.action == "list":
         for t in library.tracks():
             print(f"{t['id']}: {t['title']} by {t['author']} ({t['license']}) - {', '.join(t['moods'])}")

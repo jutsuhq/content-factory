@@ -153,9 +153,11 @@ video, and Content Factory when the video is a story that needs its own consiste
   attributes and painted with a gouache, ink or crayon look. No image generation, so a video costs nothing.
 - **Voice:** one engine per language, set in `profile.yaml`: Kokoro on MLX by default, Vosk for Russian (an optional
   component); pauses
-  (`[pause 0.8]`), loudness normalised to −14 LUFS.
+  (`[pause 0.8]`), loudness normalised to −14 LUFS. A line that comes out clipped or with words skipped is spoken
+  again, up to two more takes, and the best take is kept.
 - **Subtitles** word by word from forced alignment.
-- **Music** from a local library of CC0 tracks, ducked under the voice.
+- **Music** from a local library of CC0 tracks, ducked under the voice. Scene changes land on the beat
+  (`factory music beats <track>` shows a track's tempo and bars).
 - **Quality check:** length, black frames, loudness, speech clarity, text length, music license.
 - **Copies in other languages** that reuse the frames: English, Spanish, German, French, Portuguese, Russian.
 - **Review and export:** copy the video file to the clipboard, show it in Finder, save accepted videos to a folder.

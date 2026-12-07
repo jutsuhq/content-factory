@@ -12,12 +12,13 @@ from pathlib import Path
 
 from factory import stages
 from factory.core import DATA, ROOT, Episode, formats
-from factory.music import library
+from factory.music import beats, library
 from factory.stages.transitions import FRAMES_PER_PAIR
 from factory.voice import audio, fit
 
 FPS = 30
 MORPH_SECONDS = 1.5
+MAX_GRID_SECONDS = 600.0  # longer than any short video: the looped beat grid is cut to the video afterwards
 
 # The Remotion project. In a checkout it is render/ itself; the app's resources are read-only, so it copies render/ to
 # DATA, where npm can install into it. Either way the template comes from the episode's format (gather_template).
@@ -35,11 +36,17 @@ def gather_template(ep: Episode) -> Path:
     return out
 
 
-def timeline(ep: Episode) -> dict:
+def timeline(ep: Episode, grid: dict | None = None) -> dict:
     """The template's props: the style preset's `props`, the script's own fields (top level and per beat, the spoken
-    line aside), timing from the voice, and the files of whichever picture stages the render mode runs."""
+    line aside), timing from the voice, and the files of whichever picture stages the render mode runs.
+
+    With the music's beat grid, each scene change moves onto a beat (music.beats.snap), or onto the next downbeat
+    when the format's `cuts` is `bar`, never into the line still being spoken. `cuts: free` leaves the voice's timing.
+    The grid itself goes to the template as `rhythm`."""
     pub = ep.work()
-    beats, t = [], 0.0
+    cuts = ep.format.get("cuts", "beat")
+    grid = beats.looped(grid, MAX_GRID_SECONDS) if grid and cuts != "free" else None
+    items, t = [], 0.0
     src = ep.beats["beats"]
     runs = set(stages.plan(ep))
     for i, beat in enumerate(src, 1):
@@ -47,7 +54,12 @@ def timeline(ep: Episode) -> dict:
         voice = pub / "voice" / f"{n}.wav"
         words = pub / "voice" / f"{n}.words.json"
         has_voice = ep.beats.get("voice") and voice.exists()
-        length = fit.beat_length(beat["seconds"], audio.duration(voice) if has_voice else None)
+        spoken = audio.duration(voice) if has_voice else None
+        length = fit.beat_length(beat["seconds"], spoken)
+        if grid and i < len(src):
+            floor = t + max(fit.MIN_BEAT, (spoken or 0) + beats.BREATH)
+            end = beats.snap(t + length, floor, grid["downbeats" if cuts == "bar" else "beats"], cuts == "bar")
+            length = round((end - t) * FPS) / FPS
         item = {
             **{k: v for k, v in beat.items() if k not in ("vo", "seconds")},
             "start": round(t, 3),
@@ -59,7 +71,7 @@ def timeline(ep: Episode) -> dict:
         }
         if i < len(src) and "transitions" in runs:
             item["morph"] = {"dir": f"rife/{n}-{i + 1:02d}", "count": FRAMES_PER_PAIR, "seconds": MORPH_SECONDS}
-        beats.append(item)
+        items.append(item)
         t += length
     top = {k: v for k, v in ep.beats.items() if k != "beats"}
     props = formats.styles(ep.format["id"]).get(ep.beats.get("style"), {}).get("props", {})  # the preset's, if any
@@ -69,12 +81,26 @@ def timeline(ep: Episode) -> dict:
         "mode": formats.mode(ep.format, ep.beats),
         "fps": FPS,
         "duration": round(t, 3),
-        "beats": beats,
+        "beats": items,
+        **({"rhythm": _rhythm(grid, t)} if grid else {}),
+    }
+
+
+def _rhythm(grid: dict, seconds: float) -> dict:
+    return {
+        "bpm": grid["bpm"],
+        "beats": [b for b in grid["beats"] if b <= seconds],
+        "downbeats": [b for b in grid["downbeats"] if b <= seconds],
     }
 
 
 def run(ep: Episode, profile: dict) -> None:
-    tl = timeline(ep)
+    mood = " ".join(
+        str(ep.beats.get(k, ""))
+        for k in ("title", *formats.keys(ep.format, formats.mode(ep.format, ep.beats), "script", "translate"), "style")
+    )
+    track = library.pick(ep.beats.get("music"), mood)
+    tl = timeline(ep, beats.analyse(library.DIR / track["file"]) if track else None)
     props = ep.work() / "timeline.json"
     props.write_text(json.dumps({"timeline": tl}, ensure_ascii=False, indent=1), encoding="utf-8")
     out = ep.dir / "out" / f"{ep.slug}.mp4"
@@ -101,11 +127,6 @@ def run(ep: Episode, profile: dict) -> None:
         check=True,
     )
     shutil.rmtree(templates, ignore_errors=True)
-    mood = " ".join(
-        str(ep.beats.get(k, ""))
-        for k in ("title", *formats.keys(ep.format, tl["mode"], "script", "translate"), "style")
-    )
-    track = library.pick(ep.beats.get("music"), mood)
     mixed = raw
     if track:
         mixed = out.with_name(f"{ep.slug}.mix.mp4")

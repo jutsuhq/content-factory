@@ -51,10 +51,22 @@ def text_checks(tl: dict, limits: dict[str, int]) -> list[dict]:
     return out
 
 
-def voice_checks(tl: dict, lines: list[str], tempos: list[float | None], heard: list[float | None]) -> list[dict]:
-    """lines: the written vo per beat; tempos: speed-up applied per beat; heard: share of words the recogniser got."""
+def take_checks(v: dict, beat: int) -> list[dict]:
+    """A line voice.check failed even after its extra takes, or one it redone."""
+    takes = v.get("takes", 1)
+    if v.get("ok") is False:
+        why = "; ".join(v["reasons"])
+        return [_check("warn", "voice-clipped", f"{why} after {takes} take(s): listen, or reword the line", beat)]
+    if takes > 1:
+        return [_check("info", "voice-redone", f"redone, kept take {v['kept']} of {takes}", beat)]
+    return []
+
+
+def voice_checks(tl: dict, lines: list[str], tempos: list[float | None], verdicts: list[dict | None]) -> list[dict]:
+    """lines: the written vo per beat; tempos: speed-up applied per beat; verdicts: align's NN.match.json per beat
+    (share of words heard, whether the line passed voice.check, how many takes it took)."""
     out = []
-    for i, (b, line, factor, ratio) in enumerate(zip(tl["beats"], lines, tempos, heard, strict=False), 1):
+    for i, (b, line, factor, v) in enumerate(zip(tl["beats"], lines, tempos, verdicts, strict=False), 1):
         if not line.strip():
             continue
         if not b.get("voice"):
@@ -72,7 +84,9 @@ def voice_checks(tl: dict, lines: list[str], tempos: list[float | None], heard: 
                     i,
                 )
             )
-        if ratio is not None and ratio < MIN_HEARD:
+        out += take_checks(v or {}, i)
+        if (v or {}).get("ok") is not False and (v or {}).get("heard", 1.0) < MIN_HEARD:
+            ratio = v["heard"]
             out.append(
                 _check(
                     "warn",
@@ -151,17 +165,17 @@ def run(ep: Episode, profile: dict) -> None:
     video = out_dir / f"{ep.slug}.mp4"
     tl = json.loads((ep.work() / "timeline.json").read_text(encoding="utf-8"))["timeline"]
     voice = ep.work("voice")
-    lines, tempos, heard = [], [], []
+    lines, tempos, verdicts = [], [], []
     for i, beat in enumerate(ep.beats["beats"], 1):
         lines.append(beat.get("vo", "") if ep.beats.get("voice") else "")
         raw, final = voice / f"{i:02d}.raw.wav", voice / f"{i:02d}.wav"
         tempos.append(audio.duration(raw) / audio.duration(final) if raw.exists() and final.exists() else None)
         match = voice / f"{i:02d}.match.json"
-        heard.append(json.loads(match.read_text())["heard"] if match.exists() else None)
+        verdicts.append(json.loads(match.read_text()) if match.exists() else None)
     music = out_dir / "music.json"
     checks = (
         file_checks(measure(video), tl["duration"])
-        + voice_checks(tl, lines, tempos, heard)
+        + voice_checks(tl, lines, tempos, verdicts)
         + text_checks(tl, ep.format.get("text_limits") or {})
         + music_checks(json.loads(music.read_text(encoding="utf-8")) if music.exists() else None)
     )

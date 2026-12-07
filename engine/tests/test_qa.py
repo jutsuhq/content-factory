@@ -35,13 +35,13 @@ def test_text_that_overflows_the_frame_is_flagged():
 
 def test_a_long_silence_is_a_gap_unless_the_script_asks_for_a_pause():
     tl = timeline(words=words((0, 0.4), (2.8, 3.2)))
-    assert ids(voice_checks(tl, ["раз два"], [1.0], [1.0])) == ["voice-gap"]
-    assert voice_checks(tl, ["раз [pause 1.0] два"], [1.0], [1.0]) == []
-    assert ids(voice_checks(tl, ["раз [pause] два"], [1.0], [1.0])) == ["voice-gap"]  # 2.4s is over 0.5 + 1.8
+    assert ids(voice_checks(tl, ["раз два"], [1.0], [None])) == ["voice-gap"]
+    assert voice_checks(tl, ["раз [pause 1.0] два"], [1.0], [None]) == []
+    assert ids(voice_checks(tl, ["раз [pause] два"], [1.0], [None])) == ["voice-gap"]  # 2.4s is over 0.5 + 1.8
 
 
 def test_rushed_unclear_and_unaligned_voice():
-    assert ids(voice_checks(timeline(), ["раз два"], [1.2], [0.5])) == ["voice-rushed", "voice-unclear"]
+    assert ids(voice_checks(timeline(), ["раз два"], [1.2], [{"heard": 0.5}])) == ["voice-rushed", "voice-unclear"]
     assert ids(voice_checks(timeline(words=[]), ["раз два"], [1.0], [None])) == ["words-missing"]
     assert ids(voice_checks(timeline(voice=None), ["раз два"], [None], [None])) == ["voice-missing"]
     assert voice_checks(timeline(voice=None), [""], [None], [None]) == []
@@ -62,3 +62,12 @@ def test_music_needs_a_licence():
         music_checks({"title": "x", "author": "y", "license": "CC0", "source": "https://opengameart.org"})[0]["level"]
         == "info"
     )
+
+
+def test_redone_and_still_clipped_lines():
+    redone = {"ok": True, "heard": 1.0, "reasons": [], "takes": 2, "kept": 2}
+    assert ids(voice_checks(timeline(), ["раз два"], [1.0], [redone])) == ["voice-redone"]
+    clipped = {"ok": False, "heard": 0.5, "reasons": ["the ending is missing"], "takes": 3, "kept": 1}
+    checks = voice_checks(timeline(), ["раз два"], [1.0], [clipped])
+    assert ids(checks) == ["voice-clipped"]  # not also voice-unclear
+    assert checks[0]["level"] == "warn"

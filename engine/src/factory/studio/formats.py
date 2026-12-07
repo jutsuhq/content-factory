@@ -44,6 +44,8 @@ def _declared(d: Path) -> list[str]:
         return [f"format.yaml: {e}"]
     keys = ("title", "description", "template", "duration_seconds")
     out = [f"format.yaml: {k} is missing" for k in keys if k not in fmt]
+    if fmt.get("cuts", "beat") not in ("beat", "bar", "free"):
+        out.append("format.yaml: cuts is beat, bar or free")
     modes = fmt.get("render_modes") or {}
     if not modes:
         out.append("format.yaml: render_modes needs at least one mode")
