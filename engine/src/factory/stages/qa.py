@@ -66,7 +66,7 @@ def voice_checks(tl: dict, lines: list[str], tempos: list[float | None], verdict
     """lines: the written vo per beat; tempos: speed-up applied per beat; verdicts: align's NN.match.json per beat
     (share of words heard, whether the line passed voice.check, how many takes it took)."""
     out = []
-    for i, (b, line, factor, v) in enumerate(zip(tl["beats"], lines, tempos, verdicts, strict=False), 1):
+    for i, (b, line, factor, match) in enumerate(zip(tl["beats"], lines, tempos, verdicts, strict=False), 1):
         if not line.strip():
             continue
         if not b.get("voice"):
@@ -84,8 +84,9 @@ def voice_checks(tl: dict, lines: list[str], tempos: list[float | None], verdict
                     i,
                 )
             )
-        out += take_checks(v or {}, i)
-        if (v or {}).get("ok") is not False and (v or {}).get("heard", 1.0) < MIN_HEARD:
+        v = match or {}
+        out += take_checks(v, i)
+        if v.get("ok") is not False and v.get("heard", 1.0) < MIN_HEARD:
             ratio = v["heard"]
             out.append(
                 _check(
